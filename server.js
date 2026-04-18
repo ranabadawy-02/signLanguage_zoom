@@ -25,17 +25,21 @@ io.on("connection", socket => {
 
   socket.on("join-room", ({ roomId, peerId }) => {
 
+    socket.join(roomId); // 🔥🔥 THIS WAS MISSING
+
     socket.roomId = roomId;
     socket.peerId = peerId;
 
     if (!rooms[roomId]) rooms[roomId] = [];
 
-    // avoid duplicates
     if (!rooms[roomId].includes(peerId)) {
       rooms[roomId].push(peerId);
     }
 
-    // send existing users
+    // notify others
+    socket.to(roomId).emit("user-connected", peerId);
+
+    // send existing users to new one
     rooms[roomId].forEach(id => {
       if (id !== peerId) {
         socket.emit("user-connected", id);
@@ -45,7 +49,6 @@ io.on("connection", socket => {
     emitCount(roomId);
   });
 
-  // IMPORTANT: ONLY THIS HANDLES LEAVE (NO custom leave-room needed)
   socket.on("disconnect", () => {
 
     const { roomId, peerId } = socket;
