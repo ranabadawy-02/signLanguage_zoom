@@ -198,8 +198,8 @@ const videoGrid = document.getElementById("videos");
 let myStream = null;
 let myPeerId = null;
 
-const peers = {};
-const pendingUsers = [];
+let peers = {};
+let inCall = true;
 
 /* ---------------- CAMERA ---------------- */
 navigator.mediaDevices.getUserMedia({
@@ -210,9 +210,6 @@ navigator.mediaDevices.getUserMedia({
   myStream = stream;
 
   addVideo(stream, "my-video", true, true);
-
-  pendingUsers.forEach(id => connectToUser(id, stream));
-  pendingUsers.length = 0;
 });
 
 /* ---------------- PEER OPEN ---------------- */
@@ -228,6 +225,7 @@ peer.on("open", id => {
 /* ---------------- INCOMING CALL ---------------- */
 peer.on("call", call => {
 
+  if (!inCall) return;
   if (peers[call.peer]) return;
 
   call.answer(myStream);
@@ -243,9 +241,8 @@ peer.on("call", call => {
 
 /* ---------------- USER JOINED ---------------- */
 socket.on("user-connected", id => {
-  if (!myStream) return pendingUsers.push(id);
-  connectToUser(id, myStream);
-  updateParticipants();
+  if (!inCall) return;
+  connectToUser(id);
 });
 
 /* ---------------- USER LEFT ---------------- */
@@ -255,21 +252,23 @@ socket.on("user-disconnected", id => {
     delete peers[id];
   }
   removeVideo(id);
-  updateParticipants();
 });
 
 /* ---------------- CONNECT ---------------- */
-function connectToUser(id, stream) {
+function connectToUser(id) {
+
+  if (!inCall) return;
   if (peers[id]) return;
 
-  const call = peer.call(id, stream);
+  const call = peer.call(id, myStream);
 
-  call.on("stream", userStream => addVideo(userStream, id));
+  call.on("stream", userStream => {
+    addVideo(userStream, id);
+  });
+
   call.on("close", () => removeVideo(id));
 
   peers[id] = call;
-
-  updateParticipants();
 }
 
 /* ---------------- ADD VIDEO ---------------- */
@@ -292,18 +291,10 @@ function addVideo(stream, id, mute = false, isMe = false) {
   label.className = "label";
   label.innerText = isMe ? "You" : "User";
 
-  const micOff = document.createElement("div");
-  micOff.className = "mic-off";
-  micOff.innerText = "MIC OFF";
-  micOff.style.display = "none";
-
   container.appendChild(video);
   container.appendChild(label);
-  container.appendChild(micOff);
 
   videoGrid.appendChild(container);
-
-  updateParticipants();
 }
 
 /* ---------------- REMOVE VIDEO ---------------- */
@@ -316,67 +307,55 @@ function removeVideo(id) {
 function toggleMic() {
   const track = myStream.getAudioTracks()[0];
   track.enabled = !track.enabled;
-
-  document.getElementById("micBtn").className =
-    track.enabled ? "active" : "inactive";
 }
 
 function toggleCamera() {
   const track = myStream.getVideoTracks()[0];
   track.enabled = !track.enabled;
-
-  document.getElementById("camBtn").className =
-    track.enabled ? "active" : "inactive";
 }
 
-/* ---------------- ROOM ---------------- */
+/* ---------------- JOIN ---------------- */
 function joinRoom() {
   const room = document.getElementById("roomInput").value;
   if (room) window.location.href = "/" + room;
 }
 
-/* ---------------- COPY LINK ---------------- */
+/* ---------------- COPY ---------------- */
 function copyLink() {
-  navigator.clipboard.writeText(window.location.href).then(() => {
+  navigator.clipboard.writeText(window.location.href);
 
-    const el = document.getElementById("copyStatus");
+  const el = document.getElementById("copyStatus");
+  el.innerText = "Link copied!";
+  el.style.opacity = 1;
 
-    el.innerText = "Link copied! ✔";
-
-    el.style.opacity = 1;
-
-    setTimeout(() => {
-      el.style.opacity = 0;
-    }, 1500);
-  });
+  setTimeout(() => el.style.opacity = 0, 1500);
 }
 
-/* ---------------- LEAVE ---------------- */
+/* ---------------- LEAVE (FIXED LIKE ZOOM) ---------------- */
 function leaveCall() {
 
-  // 1. Stop camera + mic
+  inCall = false;
+
+  socket.emit("leave-room");
+
+  Object.values(peers).forEach(call => call.close());
+  peers = {};
+
   if (myStream) {
-    myStream.getTracks().forEach(track => track.stop());
+    myStream.getTracks().forEach(t => t.stop());
   }
 
-  // 2. Close all peer connections
-  Object.values(peers).forEach(call => call.close());
-
-  // 3. Disconnect socket
+  peer.destroy();
   socket.disconnect();
 
-  // 4. Close peer
-  peer.destroy();
-
-  // 5. Go back home
   window.location.href = "/";
 }
+
 /* ---------------- PARTICIPANTS ---------------- */
-function updateParticipants() {
-  const videoCount = document.querySelectorAll(".video-container").length;
+socket.on("participants-count", count => {
   document.getElementById("participants").innerText =
-    videoCount + " participants";
-}
+    count + " participants";
+});
 
 </script>
 

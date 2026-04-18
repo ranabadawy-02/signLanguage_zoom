@@ -7,7 +7,6 @@ app.get("/:room", (req, res) => {
   res.sendFile(__dirname + "/index.html");
 });
 
-/* ---------------- IMPORTANT FIX FOR RENDER ---------------- */
 const PORT = process.env.PORT || 3000;
 
 const server = app.listen(PORT, () => {
@@ -24,65 +23,57 @@ io.on("connection", socket => {
 
   console.log("Socket connected:", socket.id);
 
-  /* ---------------- JOIN ROOM ---------------- */
+  // JOIN ROOM
   socket.on("join-room", ({ roomId, peerId }) => {
 
     if (!rooms[roomId]) rooms[roomId] = [];
 
-    // send existing users
-    rooms[roomId].forEach(id => {
-      socket.emit("user-connected", id);
-    });
+    socket.roomId = roomId;
+    socket.peerId = peerId;
 
-    // add new user (prevent duplicates)
+    // prevent duplicates
     if (!rooms[roomId].includes(peerId)) {
       rooms[roomId].push(peerId);
     }
 
-    socket.roomId = roomId;
-    socket.peerId = peerId;
-
-    console.log(`${peerId} joined ${roomId}`);
+    // send existing users to new user
+    rooms[roomId].forEach(id => {
+      if (id !== peerId) {
+        socket.emit("user-connected", id);
+      }
+    });
 
     emitParticipants(roomId);
+
+    console.log(`${peerId} joined ${roomId}`);
   });
 
-  /* ---------------- LEAVE ROOM ---------------- */
-  socket.on("leave-room", ({ roomId, peerId }) => {
-
-    if (rooms[roomId]) {
-      rooms[roomId] = rooms[roomId].filter(id => id !== peerId);
-
-      socket.to(roomId).emit("user-disconnected", peerId);
-
-      emitParticipants(roomId);
-    }
-
-    console.log(`${peerId} left ${roomId}`);
+  // LEAVE ROOM (manual leave button)
+  socket.on("leave-room", () => {
+    removeUser(socket);
+    socket.disconnect(true);
   });
 
-  /* ---------------- DISCONNECT SAFETY ---------------- */
+  // DISCONNECT (tab close / crash)
   socket.on("disconnect", () => {
+    removeUser(socket);
+  });
+
+  function removeUser(socket) {
 
     const roomId = socket.roomId;
     const peerId = socket.peerId;
 
-    if (roomId && rooms[roomId]) {
+    if (!roomId || !peerId || !rooms[roomId]) return;
 
-      rooms[roomId] = rooms[roomId].filter(id => id !== peerId);
+    rooms[roomId] = rooms[roomId].filter(id => id !== peerId);
 
-      socket.to(roomId).emit("user-disconnected", peerId);
+    socket.to(roomId).emit("user-disconnected", peerId);
 
-      emitParticipants(roomId);
-    }
-
-    console.log("Disconnected:", peerId);
-  });
-
-  /* ---------------- PARTICIPANTS ---------------- */
-  socket.on("get-participants", roomId => {
     emitParticipants(roomId);
-  });
+
+    console.log(`${peerId} removed from ${roomId}`);
+  }
 
   function emitParticipants(roomId) {
     const count = rooms[roomId] ? rooms[roomId].length : 0;
