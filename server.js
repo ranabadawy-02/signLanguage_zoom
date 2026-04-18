@@ -21,21 +21,18 @@ const rooms = {};
 
 io.on("connection", socket => {
 
-  console.log("Socket connected:", socket.id);
-
-  /* ---------------- JOIN ROOM ---------------- */
   socket.on("join-room", ({ roomId, peerId }) => {
 
-    socket.join(roomId); // ✅ VERY IMPORTANT
+    socket.join(roomId);
 
     if (!rooms[roomId]) rooms[roomId] = [];
 
-    // Send existing users to new user
+    // send existing users
     rooms[roomId].forEach(id => {
       socket.emit("user-connected", id);
     });
 
-    // Add new user
+    // add user
     if (!rooms[roomId].includes(peerId)) {
       rooms[roomId].push(peerId);
     }
@@ -43,16 +40,13 @@ io.on("connection", socket => {
     socket.roomId = roomId;
     socket.peerId = peerId;
 
-    // Notify others
+    // notify others
     socket.to(roomId).emit("user-connected", peerId);
 
     emitParticipants(roomId);
-
-    console.log(`${peerId} joined ${roomId}`);
   });
 
-  /* ---------------- LEAVE ROOM ---------------- */
-  function leaveRoom(socket) {
+  function leaveRoom() {
     const roomId = socket.roomId;
     const peerId = socket.peerId;
 
@@ -63,17 +57,10 @@ io.on("connection", socket => {
 
       emitParticipants(roomId);
     }
-
-    console.log(`${peerId} left ${roomId}`);
   }
 
-  socket.on("leave-room", () => {
-    leaveRoom(socket);
-  });
-
-  socket.on("disconnect", () => {
-    leaveRoom(socket);
-  });
+  socket.on("leave-room", leaveRoom);
+  socket.on("disconnect", leaveRoom);
 
   function emitParticipants(roomId) {
     const count = rooms[roomId] ? rooms[roomId].length : 0;
