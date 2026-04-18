@@ -110,105 +110,108 @@ button {
 
 <script>
 
-let socket;
-let peer;
-let stream;
-let peers = {};
+const ROOM_ID = window.location.pathname.substring(1) || null;
 
-const ROOM_ID = window.location.pathname.slice(1);
+const socket = io();
+const peer = new Peer();
 
-function joinRoom() {
+const videoGrid = document.getElementById("videos");
 
-  const room = document.getElementById("roomInput").value;
-  if (!room) return;
+let myStream = null;
+let myPeerId = null;
 
-  window.location.href = "/" + room;
-}
+const peers = {};
+const pendingUsers = [];
 
-/* START ROOM */
-if (ROOM_ID) start();
+/* ---------------- CAMERA ---------------- */
+navigator.mediaDevices.getUserMedia({
+  video: true,
+  audio: true
+}).then(stream => {
 
-async function start() {
+  myStream = stream;
 
-  document.getElementById("home").style.display = "none";
-  document.getElementById("room").style.display = "block";
+  if (ROOM_ID) {
+    addVideo(stream, "my-video", true, true);
+  }
 
-  document.getElementById("roomName").innerText = ROOM_ID;
+  pendingUsers.forEach(id => connectToUser(id, stream));
+  pendingUsers.length = 0;
+});
 
-  socket = io();
-  peer = new Peer();
+/* ---------------- PEER OPEN ---------------- */
+peer.on("open", id => {
+  myPeerId = id;
 
-  stream = await navigator.mediaDevices.getUserMedia({
-    video: true,
-    audio: true
-  });
-
-  addVideo(stream, "me", true);
-
-  peer.on("open", id => {
+  if (ROOM_ID) {
     socket.emit("join-room", {
       roomId: ROOM_ID,
       peerId: id
     });
+  }
+});
+
+/* ---------------- INCOMING CALL ---------------- */
+peer.on("call", call => {
+
+  if (peers[call.peer]) return;
+
+  call.answer(myStream);
+
+  call.on("stream", userStream => {
+    addVideo(userStream, call.peer);
   });
 
-  peer.on("call", call => {
+  call.on("close", () => removeVideo(call.peer));
 
-    if (peers[call.peer]) return;
+  peers[call.peer] = call;
+});
 
-    call.answer(stream);
+/* ---------------- USER JOINED ---------------- */
+socket.on("user-connected", id => {
+  if (!myStream) return pendingUsers.push(id);
+  connectToUser(id, myStream);
+});
 
-    call.on("stream", userStream => {
-      addVideo(userStream, call.peer);
-    });
-
-    call.on("close", () => removeVideo(call.peer));
-
-    peers[call.peer] = call;
-  });
-
-  socket.on("user-connected", id => {
-    connect(id);
-  });
-
-  socket.on("user-disconnected", id => {
-    if (peers[id]) peers[id].close();
-    removeVideo(id);
+/* ---------------- USER LEFT ---------------- */
+socket.on("user-disconnected", id => {
+  if (peers[id]) {
+    peers[id].close();
     delete peers[id];
-  });
+  }
+  removeVideo(id);
+});
 
-  socket.on("participants-count", count => {
-    document.getElementById("participants").innerText = count;
-  });
-}
-
-function connect(id) {
-
+/* ---------------- CONNECT ---------------- */
+function connectToUser(id, stream) {
   if (peers[id]) return;
 
   const call = peer.call(id, stream);
 
-  call.on("stream", userStream => {
-    addVideo(userStream, id);
-  });
+  call.on("stream", userStream => addVideo(userStream, id));
+  call.on("close", () => removeVideo(id));
 
   peers[id] = call;
 }
 
-function addVideo(stream, id, mute=false) {
+/* ---------------- VIDEO ---------------- */
+function addVideo(stream, id, mute = false, isMe = false) {
 
   if (document.getElementById(id)) return;
 
-  const v = document.createElement("video");
-  v.srcObject = stream;
-  v.autoplay = true;
-  v.playsInline = true;
+  const container = document.createElement("div");
+  container.className = "video-container";
+  container.id = id;
 
-  if (mute) v.muted = true;
+  const video = document.createElement("video");
+  video.srcObject = stream;
+  video.autoplay = true;
+  video.playsInline = true;
 
-  v.id = id;
+  if (mute) video.muted = true;
 
-  document.getElementById("videos").appendChild(v);
+  container.appendChild(video);
+  videoGrid.appendChild(container);
 }
 
 function removeVideo(id) {
@@ -216,34 +219,47 @@ function removeVideo(id) {
   if (el) el.remove();
 }
 
-/* IMPORTANT FIX */
-function leaveCall() {
-
-  if (stream) stream.getTracks().forEach(t => t.stop());
-
-  Object.values(peers).forEach(p => p.close());
-
-  socket.disconnect();
-  peer.destroy();
-
-  peers = {};
-
-  // GO HOME (STOP RECONNECT BUG)
-  window.location.href = "/";
+/* ---------------- CONTROLS ---------------- */
+function toggleMic() {
+  const track = myStream.getAudioTracks()[0];
+  track.enabled = !track.enabled;
 }
 
+function toggleCamera() {
+  const track = myStream.getVideoTracks()[0];
+  track.enabled = !track.enabled;
+}
+
+/* ---------------- ROOM ---------------- */
+function joinRoom() {
+  const room = document.getElementById("roomInput").value;
+  if (room) window.location.href = "/" + room;
+}
+
+/* ---------------- COPY ---------------- */
 function copyLink() {
   navigator.clipboard.writeText(window.location.href);
 }
 
-function toggleMic() {
-  stream.getAudioTracks()[0].enabled =
-    !stream.getAudioTracks()[0].enabled;
-}
+/* ---------------- LEAVE ---------------- */
+function leaveCall() {
 
-function toggleCam() {
-  stream.getVideoTracks()[0].enabled =
-    !stream.getVideoTracks()[0].enabled;
+  socket.emit("leave-room");
+
+  setTimeout(() => {
+
+    if (myStream) {
+      myStream.getTracks().forEach(track => track.stop());
+    }
+
+    Object.values(peers).forEach(call => call.close());
+
+    socket.disconnect();
+    peer.destroy();
+
+    window.location.href = "/";
+
+  }, 200);
 }
 
 </script>
