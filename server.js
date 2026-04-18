@@ -21,61 +21,48 @@ const rooms = {};
 
 io.on("connection", socket => {
 
-  console.log("Socket connected:", socket.id);
+  console.log("Connected:", socket.id);
 
-  // JOIN ROOM
   socket.on("join-room", ({ roomId, peerId }) => {
-
-    if (!rooms[roomId]) rooms[roomId] = [];
 
     socket.roomId = roomId;
     socket.peerId = peerId;
 
-    // prevent duplicates
+    if (!rooms[roomId]) rooms[roomId] = [];
+
+    // avoid duplicates
     if (!rooms[roomId].includes(peerId)) {
       rooms[roomId].push(peerId);
     }
 
-    // send existing users to new user
+    // send existing users
     rooms[roomId].forEach(id => {
       if (id !== peerId) {
         socket.emit("user-connected", id);
       }
     });
 
-    emitParticipants(roomId);
-
-    console.log(`${peerId} joined ${roomId}`);
+    emitCount(roomId);
   });
 
-  // LEAVE ROOM (manual leave button)
-  socket.on("leave-room", () => {
-    removeUser(socket);
-    socket.disconnect(true);
-  });
-
-  // DISCONNECT (tab close / crash)
+  // IMPORTANT: ONLY THIS HANDLES LEAVE (NO custom leave-room needed)
   socket.on("disconnect", () => {
-    removeUser(socket);
+
+    const { roomId, peerId } = socket;
+
+    if (roomId && rooms[roomId]) {
+
+      rooms[roomId] = rooms[roomId].filter(id => id !== peerId);
+
+      socket.to(roomId).emit("user-disconnected", peerId);
+
+      emitCount(roomId);
+    }
+
+    console.log("Disconnected:", peerId);
   });
 
-  function removeUser(socket) {
-
-    const roomId = socket.roomId;
-    const peerId = socket.peerId;
-
-    if (!roomId || !peerId || !rooms[roomId]) return;
-
-    rooms[roomId] = rooms[roomId].filter(id => id !== peerId);
-
-    socket.to(roomId).emit("user-disconnected", peerId);
-
-    emitParticipants(roomId);
-
-    console.log(`${peerId} removed from ${roomId}`);
-  }
-
-  function emitParticipants(roomId) {
+  function emitCount(roomId) {
     const count = rooms[roomId] ? rooms[roomId].length : 0;
     io.to(roomId).emit("participants-count", count);
   }

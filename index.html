@@ -4,358 +4,247 @@
   <title>Mini Zoom</title>
 
 <style>
-  body {
-    margin: 0;
-    font-family: Arial;
-    background: #0f0f0f;
-    color: white;
-  }
+body {
+  margin: 0;
+  font-family: Arial;
+  background: #0f0f0f;
+  color: white;
+}
 
-  /* TOP BAR */
-  #topBar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 12px 20px;
-    background: #1f1f1f;
-    border-bottom: 1px solid #333;
-  }
+/* HOME */
+#home {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+}
 
-  #copyStatus {
-  margin-left: 10px;
-  transition: 0.3s;
-  opacity: 0;
-  color: #2ecc71;
-  }
+input {
+  padding: 10px;
+  border-radius: 6px;
+  border: none;
+}
 
-  #roomName {
-    font-size: 14px;
-    opacity: 0.8;
-  }
+/* TOP */
+#topBar {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px;
+  background: #1f1f1f;
+}
 
-  /* PARTICIPANTS */
-  #participants {
-    font-size: 13px;
-    opacity: 0.7;
-  }
+#videos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 10px;
+  padding: 10px;
+}
 
-  /* CONTROLS */
-  #controls {
-    position: fixed;
-    bottom: 0;
-    width: 100%;
-    background: #1f1f1f;
-    display: flex;
-    justify-content: center;
-    gap: 15px;
-    padding: 12px;
-    border-top: 1px solid #333;
-  }
+.video-container {
+  position: relative;
+  background: black;
+  border-radius: 10px;
+  overflow: hidden;
+}
 
-  button {
-    padding: 10px 14px;
-    border-radius: 8px;
-    border: none;
-    cursor: pointer;
-    font-size: 14px;
-    transition: 0.2s;
-  }
+video {
+  width: 100%;
+}
 
-  button:hover {
-    transform: scale(1.05);
-  }
+.label {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  background: rgba(0,0,0,0.6);
+  padding: 3px 6px;
+}
 
-  .active {
-    background: #2ecc71;
-    color: black;
-  }
+#controls {
+  position: fixed;
+  bottom: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  background: #1f1f1f;
+  padding: 10px;
+}
 
-  .inactive {
-    background: #e74c3c;
-    color: white;
-  }
-
-  .normal {
-    background: #333;
-    color: white;
-  }
-
-  /* VIDEO GRID */
-  #videos {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 10px;
-    padding: 15px;
-    margin-bottom: 80px;
-  }
-
-  /* VIDEO CARD */
-  .video-container {
-    position: relative;
-    border-radius: 12px;
-    overflow: hidden;
-    background: black;
-    animation: fadeIn 0.3s ease-in;
-  }
-
-  video {
-    width: 100%;
-    display: block;
-  }
-
-  /* LABEL */
-  .label {
-    position: absolute;
-    bottom: 8px;
-    left: 10px;
-    background: rgba(0,0,0,0.6);
-    padding: 3px 8px;
-    border-radius: 5px;
-    font-size: 12px;
-  }
-
-  /* MIC OFF ICON */
-  .mic-off {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    background: red;
-    padding: 4px 6px;
-    border-radius: 5px;
-    font-size: 12px;
-  }
-
-  @keyframes fadeIn {
-    from {
-      opacity: 0;
-      transform: scale(0.8);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    } 
-  }
-
-  .video-container {
-    animation: fadeIn 0.25s ease-out;
-  }
-
-  /* JOIN ROOM UI */
-  #joinBox {
-    text-align: center;
-    padding: 10px;
-  }
-
-  input {
-    padding: 8px;
-    border-radius: 6px;
-    border: none;
-    margin-right: 5px;
-  }
-
+button {
+  padding: 10px;
+}
 </style>
 </head>
 
 <body>
 
-<!-- JOIN BOX -->
-<div id="joinBox">
-  <input id="roomInput" placeholder="Enter room name">
-  <button onclick="joinRoom()" class="normal">Join Room</button>
+<!-- HOME SCREEN -->
+<div id="home">
+  <h2>Mini Zoom</h2>
+  <input id="roomInput" placeholder="Room name">
+  <button onclick="joinRoom()">Join</button>
 </div>
 
-<!-- TOP BAR -->
-<div id="topBar">
-  <div id="roomName"></div>
-  <div id="participants">0 participants</div>
-  <button onclick="copyLink()" class="normal">📋 Copy Link</button>
-  <span id="copyStatus"></span>
-</div>
+<!-- ROOM -->
+<div id="room" style="display:none">
 
-<div id="videos"></div>
+  <div id="topBar">
+    <div id="roomName"></div>
+    <div id="participants">0</div>
+    <button onclick="copyLink()">Copy Link</button>
+  </div>
 
-<!-- CONTROLS -->
-<div id="controls">
-  <button id="micBtn" class="active" onclick="toggleMic()">🎤 Mic</button>
-  <button id="camBtn" class="active" onclick="toggleCamera()">📷 Camera</button>
-  <button class="normal" onclick="leaveCall()">🚪 Leave</button>
+  <div id="videos"></div>
+
+  <div id="controls">
+    <button onclick="toggleMic()">Mic</button>
+    <button onclick="toggleCam()">Cam</button>
+    <button onclick="leaveCall()">Leave</button>
+  </div>
+
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-<script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+<script src="/socket.io/socket.io.js"></script>
 
 <script>
 
-const ROOM_ID = window.location.pathname.substring(1) || "default";
-
-document.getElementById("roomName").innerText = "Room: " + ROOM_ID;
-
-const socket = io();
-const peer = new Peer();
-
-const videoGrid = document.getElementById("videos");
-
-let myStream = null;
-let myPeerId = null;
-
+let socket;
+let peer;
+let stream;
 let peers = {};
-let inCall = true;
 
-/* ---------------- CAMERA ---------------- */
-navigator.mediaDevices.getUserMedia({
-  video: true,
-  audio: true
-}).then(stream => {
+const ROOM_ID = window.location.pathname.slice(1);
 
-  myStream = stream;
+function joinRoom() {
 
-  addVideo(stream, "my-video", true, true);
-});
+  const room = document.getElementById("roomInput").value;
+  if (!room) return;
 
-/* ---------------- PEER OPEN ---------------- */
-peer.on("open", id => {
-  myPeerId = id;
+  window.location.href = "/" + room;
+}
 
-  socket.emit("join-room", {
-    roomId: ROOM_ID,
-    peerId: id
-  });
-});
+/* START ROOM */
+if (ROOM_ID) start();
 
-/* ---------------- INCOMING CALL ---------------- */
-peer.on("call", call => {
+async function start() {
 
-  if (!inCall) return;
-  if (peers[call.peer]) return;
+  document.getElementById("home").style.display = "none";
+  document.getElementById("room").style.display = "block";
 
-  call.answer(myStream);
+  document.getElementById("roomName").innerText = ROOM_ID;
 
-  call.on("stream", userStream => {
-    addVideo(userStream, call.peer);
+  socket = io();
+  peer = new Peer();
+
+  stream = await navigator.mediaDevices.getUserMedia({
+    video: true,
+    audio: true
   });
 
-  call.on("close", () => removeVideo(call.peer));
+  addVideo(stream, "me", true);
 
-  peers[call.peer] = call;
-});
+  peer.on("open", id => {
+    socket.emit("join-room", {
+      roomId: ROOM_ID,
+      peerId: id
+    });
+  });
 
-/* ---------------- USER JOINED ---------------- */
-socket.on("user-connected", id => {
-  if (!inCall) return;
-  connectToUser(id);
-});
+  peer.on("call", call => {
 
-/* ---------------- USER LEFT ---------------- */
-socket.on("user-disconnected", id => {
-  if (peers[id]) {
-    peers[id].close();
+    if (peers[call.peer]) return;
+
+    call.answer(stream);
+
+    call.on("stream", userStream => {
+      addVideo(userStream, call.peer);
+    });
+
+    call.on("close", () => removeVideo(call.peer));
+
+    peers[call.peer] = call;
+  });
+
+  socket.on("user-connected", id => {
+    connect(id);
+  });
+
+  socket.on("user-disconnected", id => {
+    if (peers[id]) peers[id].close();
+    removeVideo(id);
     delete peers[id];
-  }
-  removeVideo(id);
-});
+  });
 
-/* ---------------- CONNECT ---------------- */
-function connectToUser(id) {
+  socket.on("participants-count", count => {
+    document.getElementById("participants").innerText = count;
+  });
+}
 
-  if (!inCall) return;
+function connect(id) {
+
   if (peers[id]) return;
 
-  const call = peer.call(id, myStream);
+  const call = peer.call(id, stream);
 
   call.on("stream", userStream => {
     addVideo(userStream, id);
   });
 
-  call.on("close", () => removeVideo(id));
-
   peers[id] = call;
 }
 
-/* ---------------- ADD VIDEO ---------------- */
-function addVideo(stream, id, mute = false, isMe = false) {
+function addVideo(stream, id, mute=false) {
 
   if (document.getElementById(id)) return;
 
-  const container = document.createElement("div");
-  container.className = "video-container";
-  container.id = id;
+  const v = document.createElement("video");
+  v.srcObject = stream;
+  v.autoplay = true;
+  v.playsInline = true;
 
-  const video = document.createElement("video");
-  video.srcObject = stream;
-  video.autoplay = true;
-  video.playsInline = true;
+  if (mute) v.muted = true;
 
-  if (mute) video.muted = true;
+  v.id = id;
 
-  const label = document.createElement("div");
-  label.className = "label";
-  label.innerText = isMe ? "You" : "User";
-
-  container.appendChild(video);
-  container.appendChild(label);
-
-  videoGrid.appendChild(container);
+  document.getElementById("videos").appendChild(v);
 }
 
-/* ---------------- REMOVE VIDEO ---------------- */
 function removeVideo(id) {
   const el = document.getElementById(id);
   if (el) el.remove();
 }
 
-/* ---------------- TOGGLES ---------------- */
-function toggleMic() {
-  const track = myStream.getAudioTracks()[0];
-  track.enabled = !track.enabled;
-}
-
-function toggleCamera() {
-  const track = myStream.getVideoTracks()[0];
-  track.enabled = !track.enabled;
-}
-
-/* ---------------- JOIN ---------------- */
-function joinRoom() {
-  const room = document.getElementById("roomInput").value;
-  if (room) window.location.href = "/" + room;
-}
-
-/* ---------------- COPY ---------------- */
-function copyLink() {
-  navigator.clipboard.writeText(window.location.href);
-
-  const el = document.getElementById("copyStatus");
-  el.innerText = "Link copied!";
-  el.style.opacity = 1;
-
-  setTimeout(() => el.style.opacity = 0, 1500);
-}
-
-/* ---------------- LEAVE (FIXED LIKE ZOOM) ---------------- */
+/* IMPORTANT FIX */
 function leaveCall() {
 
-  inCall = false;
+  if (stream) stream.getTracks().forEach(t => t.stop());
 
-  socket.emit("leave-room");
+  Object.values(peers).forEach(p => p.close());
 
-  Object.values(peers).forEach(call => call.close());
+  socket.disconnect();
+  peer.destroy();
+
   peers = {};
 
-  if (myStream) {
-    myStream.getTracks().forEach(t => t.stop());
-  }
-
-  peer.destroy();
-  socket.disconnect();
-
+  // GO HOME (STOP RECONNECT BUG)
   window.location.href = "/";
 }
 
-/* ---------------- PARTICIPANTS ---------------- */
-socket.on("participants-count", count => {
-  document.getElementById("participants").innerText =
-    count + " participants";
-});
+function copyLink() {
+  navigator.clipboard.writeText(window.location.href);
+}
+
+function toggleMic() {
+  stream.getAudioTracks()[0].enabled =
+    !stream.getAudioTracks()[0].enabled;
+}
+
+function toggleCam() {
+  stream.getVideoTracks()[0].enabled =
+    !stream.getVideoTracks()[0].enabled;
+}
 
 </script>
 
